@@ -1,8 +1,8 @@
 // 端末の中（IndexedDB）への保存と、いま出す問題の管理
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { splitBlank } from './files';
-import { indexDeck, isUsable, pickNext, pickSentence, shuffle, type Deck, type Picked } from './pick';
-import { applyAnswer, replay, tzAt } from './schedule';
+import { indexDeck, isUsable, pickNext, pickSentence, shuffle, startedOn, type Deck, type More, type Picked } from './pick';
+import { applyAnswer, dayOf, replay, tzAt } from './schedule';
 import type {
   AnswerLog,
   BackupFile,
@@ -73,6 +73,7 @@ export class Store {
   private flagged = new Set<string>();
   private device = '';
   private current?: Current;
+  private more?: More;
   private last?: CardKey;
   private firstLogAt?: number;
   private lastLogAt?: number;
@@ -110,12 +111,13 @@ export class Store {
     const tx = this.db.transaction(['logs', 'cards', 'kv']);
     const kv = tx.objectStore('kv');
     const logs = tx.objectStore('logs');
-    const [file, settings, device, current, exportedAt, version, cards, flagLogs, count, first, last] =
+    const [file, settings, device, current, more, exportedAt, version, cards, flagLogs, count, first, last] =
       await Promise.all([
         kv.get('deck') as Promise<DeckFile | undefined>,
         kv.get('settings') as Promise<Settings | undefined>,
         kv.get('device') as Promise<string | undefined>,
         kv.get('current') as Promise<Current | undefined>,
+        kv.get('more') as Promise<More | undefined>,
         kv.get('exportedAt') as Promise<number | undefined>,
         kv.get('stateVersion') as Promise<number | undefined>,
         tx.objectStore('cards').getAll(),
@@ -129,6 +131,7 @@ export class Store {
     this.usingSample = !file;
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
     this.current = current;
+    this.more = more;
     this.exportedAt = exportedAt;
     this.logCount = count;
     this.firstLogAt = first?.key;
@@ -143,11 +146,11 @@ export class Store {
   /** いま出す問題。答えるまでは、アプリを開き直しても同じ問題を返す */
   turn(ahead = false): Turn {
     const now = Date.now();
-    const { deck, states, flagged, settings, last } = this;
+    const { deck, states, flagged, settings, more, last } = this;
     const restored = this.current && this.toTurn(this.current, this.dueCount(now));
     if (restored) return restored;
 
-    const picked = pickNext({ deck, states, flagged, settings, now, ahead, last });
+    const picked = pickNext({ deck, states, flagged, settings, now, more, ahead, last });
     if (picked.type === 'done') return picked;
 
     const { key, isNew, due } = picked;
@@ -208,6 +211,14 @@ export class Store {
     else this.flagged.delete(log.q);
     if (replaced) this.current = undefined;
     this.countLog(log);
+  }
+
+  /** 「もっとやる」。今日の新しいカードを数え直して、もう 1 日分を出せるようにする。次の日には効かない */
+  async addMore(): Promise<void> {
+    const day = dayOf(Date.now());
+    const more: More = { day, w: startedOn(this.states, day, 'w'), g: startedOn(this.states, day, 'g') };
+    await this.db.put('kv', more, 'more');
+    this.more = more;
   }
 
   async setSettings(settings: Settings): Promise<void> {

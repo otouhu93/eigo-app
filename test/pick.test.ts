@@ -71,6 +71,14 @@ describe('出す順番', () => {
     expect(shown).toHaveLength(9);
   });
 
+  it('「もっとやる」は、押した時点から数え直して、もう 1 日分の新しいカードを出す。次の日には効かない', () => {
+    const { logs, at } = play([]);
+    const more = { day: '2026-12-17', w: 5, g: 2 };
+    expect(play(logs, { now: at }).shown).toEqual([]);
+    expect(play(logs, { now: at, more }).shown.sort()).toEqual(['g:g3', 'g:g4', 'w:w6', 'w:w7', 'w:w8']);
+    expect(play(logs, { now: at, more: { ...more, day: '2026-12-16' } }).shown).toEqual([]);
+  });
+
   it('夜中（0〜4 時）は前の日の続きとして数え、朝 4 時を過ぎると次の日の新しいカードが出る', () => {
     const evening = ['w:w1', 'w:w2', 'w:w3', 'w:w4', 'w:w5'].map((k) => answer(k as CardKey, jst('2026-12-17 22:00'), 3));
     const newWords = (at: number) => play(evening, { now: at }).shown.filter((k) => /w[678]/.test(k));

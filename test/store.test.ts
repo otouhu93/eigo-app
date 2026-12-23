@@ -73,6 +73,51 @@ describe('中断と再開', () => {
   });
 });
 
+describe('もっとやる', () => {
+  const deck = smallDeck(20, 10);
+
+  /** 終わりの画面が出るまで「覚えた」で進め、出てきたカードを返す */
+  async function finish(store: Store) {
+    const shown: string[] = [];
+    for (let t = store.turn(); t.type !== 'done'; t = store.turn()) {
+      shown.push(t.key);
+      await store.answer(t, 3, 1000);
+    }
+    return shown;
+  }
+
+  it('押すたびに、今日のうちにもう 1 日分が出る。途中で閉じても残りが続く', async () => {
+    const store = await Store.open(deck, name);
+    const first = await finish(store);
+    expect(store.turn()).toMatchObject({ type: 'done', newTomorrow: true });
+
+    await store.addMore();
+    const one = card(store.turn());
+    await store.answer(one, 3, 1000);
+    const reopened = await Store.open(deck, name);
+    const second = [one.key, ...(await finish(reopened))];
+    expect(second.filter((k) => k.startsWith('w:'))).toHaveLength(5);
+    expect(second.filter((k) => k.startsWith('g:'))).toHaveLength(2);
+    expect(new Set([...first, ...second]).size).toBe(14);
+
+    await reopened.addMore();
+    expect(await finish(reopened)).toHaveLength(7);
+  });
+
+  it('次の日は、設定の数に戻る', async () => {
+    const store = await Store.open(deck, name);
+    const first = await finish(store);
+    await store.addMore();
+    const second = await finish(store);
+
+    vi.setSystemTime(jst('2026-12-18 08:30'));
+    const next = await finish(await Store.open(deck, name));
+    const old = new Set([...first, ...second]);
+    expect(next.filter((k) => old.has(k))).toHaveLength(14);
+    expect(next.filter((k) => !old.has(k))).toHaveLength(7);
+  });
+});
+
 describe('2 か所で同時に開いたとき', () => {
   it('片方で進んだ分を、もう片方が読み直せる', async () => {
     const tab = await open();

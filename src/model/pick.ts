@@ -19,12 +19,21 @@ export function indexDeck(file: DeckFile): Deck {
   };
 }
 
+/** 「もっとやる」を押したときに、その日に始めていた新しいカードの数。ここから数え直すので、もう 1 日分が出る */
+export interface More {
+  /** 学習の日付。この日だけ効く */
+  day: string;
+  w: number;
+  g: number;
+}
+
 export interface PickInput {
   deck: Deck;
   states: Map<CardKey, CardState>;
   flagged: Set<string>;
   settings: Settings;
   now: number;
+  more?: More;
   /** まだ時間の来ていない「数分後」の復習も出す */
   ahead?: boolean;
   /** 直前に答えたカード */
@@ -43,7 +52,7 @@ export type Picked =
       nextShort: boolean;
       /** 「待たずに続ける」で出せる復習があるか */
       canGoAhead: boolean;
-      /** 明日、新しいカードが出るか */
+      /** 明日、新しいカードが出るか。「もっとやる」で、今日のうちに出せるかも同じ */
       newTomorrow: boolean;
     };
 
@@ -71,11 +80,10 @@ export function pickNext(input: PickInput): Picked {
     }
     return found;
   };
-  const startedToday = (kind: 'w' | 'g') =>
-    [...states.values()].filter((s) => s.firstDay === today && s.key.startsWith(kind)).length;
+  const base = input.more?.day === today ? input.more : { w: 0, g: 0 };
   const fresh = [
-    ...unseen(deck.words.keys(), settings.newWords - startedToday('w')),
-    ...unseen(deck.grammar.keys(), settings.newGrammar - startedToday('g')),
+    ...unseen(deck.words.keys(), settings.newWords - (startedOn(states, today, 'w') - base.w)),
+    ...unseen(deck.grammar.keys(), settings.newGrammar - (startedOn(states, today, 'g') - base.g)),
   ];
   const key = mix(fresh, (k) => k, random);
   if (key) return { type: 'card', key, isNew: true, due: 0 };
@@ -97,6 +105,11 @@ export function pickNext(input: PickInput): Picked {
       unseen(deck.words.keys(), Math.min(settings.newWords, 1)).length > 0 ||
       unseen(deck.grammar.keys(), Math.min(settings.newGrammar, 1)).length > 0,
   };
+}
+
+/** その日に始めた、新しいカードの数 */
+export function startedOn(states: Map<CardKey, CardState>, day: string, kind: 'w' | 'g'): number {
+  return [...states.values()].filter((s) => s.firstDay === day && s.key.startsWith(kind)).length;
 }
 
 /** 単語と文法を、残りの枚数に応じた割合で混ぜる。それぞれの中では前から順に取る */

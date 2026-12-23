@@ -122,6 +122,12 @@ export function Study({ store }: { store: Store }) {
             aheadDay.current = dayOf(Date.now());
             next();
           }}
+          onMore={() =>
+            run(async () => {
+              await store.addMore();
+              next();
+            })
+          }
         />
       )}
     </>
@@ -326,11 +332,13 @@ function Done({
   links,
   onRetry,
   onAhead,
+  onMore,
 }: {
   turn: DoneTurn;
   links: ComponentChildren;
   onRetry: () => void;
   onAhead: () => void;
+  onMore: () => void;
 }) {
   const { nextAt, nextCount, nextShort, canGoAhead, newTomorrow } = turn;
   const [now, setNow] = useState(() => Date.now());
@@ -374,6 +382,11 @@ function Done({
       {canGoAhead && (
         <button class="primary" onClick={onAhead}>
           待たずに続ける
+        </button>
+      )}
+      {!nextShort && newTomorrow && (
+        <button class="more" onClick={onMore}>
+          もっとやる
         </button>
       )}
     </Screen>
