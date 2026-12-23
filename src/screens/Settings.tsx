@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { goBack } from '../nav';
 import { parseAppFile } from '../model/files';
 import type { Store } from '../model/store';
@@ -7,13 +7,8 @@ import { SCORES } from './Study';
 
 export function Settings({ store, onChange }: { store: Store; onChange: () => void }) {
   const [message, setMessage] = useState<{ text: string; bad?: boolean }>();
-  const [persisted, setPersisted] = useState<boolean>();
   const { newWords, newGrammar } = store.settings;
   const deck = store.deck.file;
-
-  useEffect(() => {
-    navigator.storage?.persisted?.().then(setPersisted, console.error);
-  }, []);
 
   const run = async (action: () => Promise<string | undefined>) => {
     try {
@@ -88,8 +83,10 @@ export function Settings({ store, onChange }: { store: Store; onChange: () => vo
           <FileButton label="読み込む" onPick={load} />
         </div>
         <p class="hint">
-          Chrome のデータを消すと、記録も消えます。ときどき書き出しておいてください。
-          {persisted === false && 'いまは、端末の容量が足りなくなったときも消えることがあります。ホーム画面に追加すると、消えにくくなります。'}
+          学習記録は、このスマホの中だけにあります。スマホが壊れたとき、Chrome のデータを消したとき、空き容量がほとんどなくなったときは、消えることがあります。
+        </p>
+        <p class="hint">
+          週に 1 回ほど、「共有メニューで送る」で Google ドライブなどに控えを残してください。消えても、控えを「読み込む」で元に戻せます。
         </p>
       </section>
 
