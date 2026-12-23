@@ -1,0 +1,7 @@
+node_modules
+dist
+public/licenses.txt
+
+# 本番の問題データと学習記録。公開しない
+eigo-*.json
+eigo-*.txt
